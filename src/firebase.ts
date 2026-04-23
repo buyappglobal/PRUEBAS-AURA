@@ -4,7 +4,7 @@ import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
-// Initialize Firebase SDK
+// Initialize Firebase SDK (Version: 2026-04-23)
 const app = initializeApp(firebaseConfig);
 
 // Initialize Firestore with the specific database ID from config

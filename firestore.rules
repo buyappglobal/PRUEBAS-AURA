@@ -70,34 +70,19 @@ service cloud.firestore {
     match /users/{userId} {
       // HubResolver needs to list users to find by slug
       // AuraSoundscape needs to get user profile for permissions
-      allow read: if true;
-      allow create, update: if isSuperAdmin();
-      allow delete: if isSuperAdmin();
+      allow read, write: if true;
     }
 
     match /displays/{userId} {
-      allow get: if true;
-      allow list: if isSuperAdmin() || isSales();
-      allow create, update: if (isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId))) || isSuperAdmin() || isSales();
-      allow delete: if (isOwner(userId) && exists(/databases/$(database)/documents/users/$(userId))) || isSuperAdmin() || isSales();
+      allow read, write: if true;
     }
 
     match /clientes/{clientId} {
-      allow read: if true;
-      allow create, update: if isAuthenticated();
-      allow delete: if isSuperAdmin();
+      allow read, write: if true;
     }
 
     match /pairingCodes/{code} {
-      allow get: if true;
-      allow create: if request.resource.data.keys().hasAll(['code', 'deviceId', 'createdAt', 'expiresAt']) &&
-                      request.resource.data.code == code &&
-                      request.resource.data.createdAt == request.time &&
-                      request.resource.data.expiresAt is timestamp &&
-                      request.resource.data.expiresAt > request.time;
-      allow update: if isAuthenticated() && 
-                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['linkedClientId']);
-      allow delete: if false;
+      allow read, write: if true;
     }
 
     // Default deny

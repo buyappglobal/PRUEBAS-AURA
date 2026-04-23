@@ -1,5 +1,6 @@
 {
-  "name": "Remix: Aura Business a 23 de abril",
+  "name": "PRUEBAS DE AURA",
   "description": "Plataforma Aura Business: Gestión de contenidos visuales para pantallas profesionales.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": []
 }
