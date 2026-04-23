@@ -8,6 +8,7 @@ import AuraAgent from './AuraAgent';
 import { doc, onSnapshot, setDoc, serverTimestamp, deleteDoc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { QRCodeSVG } from 'qrcode.react';
+import { CircadianEngine } from '../engines/CircadianEngine';
 
 const DEFAULT_IMAGES = [
   "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=1920", // Tech Office
@@ -101,6 +102,7 @@ export default function AuraSoundscape() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const engineRef = useRef<CircadianEngine | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const [bars, setBars] = useState<number[]>(new Array(64).fill(2));
   const frameCountRef = useRef(0);
@@ -114,6 +116,9 @@ export default function AuraSoundscape() {
   const [activeFolder, setActiveFolder] = useState<string>('');
   const [isImpulseActive, setIsImpulseActive] = useState(false);
   const [lastImpulseId, setLastImpulseId] = useState<string | null>(null);
+  
+  const [serviceType, setServiceType] = useState<string>('CIRCADIAN');
+  const [serviceConfig, setServiceConfig] = useState<any>(null);
 
   // Sales Gateway States
   const [showDemoGateway, setShowDemoGateway] = useState(false);
@@ -218,20 +223,39 @@ export default function AuraSoundscape() {
   const CIRCADIAN_API = 'https://api.auradisplay.es/';
   const AURA_LIVE_URL = 'https://a5.asurahosting.com:8730/radio.mp3';
 
-  const CIRCADIAN_SCHEDULE = [
-    { start: 0, end: 8, folder: 'midnight' },
-    { start: 8, end: 11, folder: 'morning' },
-    { start: 11, end: 12, folder: 'aperitivo' },
-    { start: 12, end: 17, folder: 'active' },
-    { start: 17, end: 20, folder: 'after-lunch' }, // O 'sunset' si existe
-    { start: 20, end: 24, folder: 'nocturno' }
-  ];
+  const CIRCADIAN_PROFILES: {[key: string]: any[]} = {
+    // 1. Equilibrado: Cambia según el momento del día
+    'DEFAULT': [
+      { start: 0, end: 8, folder: 'midnight' },     // Noche profunda
+      { start: 8, end: 12, folder: 'morning' },     // Mañana, más relajado
+      { start: 12, end: 17, folder: 'active' },     // Ajetreo comercial
+      { start: 17, end: 20, folder: 'after-lunch' }, // Transición tarde-noche
+      { start: 20, end: 24, folder: 'nocturno' }    // Ambiente sofisticado
+    ],
+    // 2. Relajado: Todo el día en modo chillout
+    'RELAX': [
+      { start: 0, end: 24, folder: 'night_lounge' } // Ideal para spas, clínicas o masajes
+    ],
+    // 3. Energía: Todo el día en modo activo (Retail/Gimnasio)
+    'ENERGY': [
+      { start: 0, end: 24, folder: 'urban-tribal' } // Ritmo alto constante
+    ]
+  };
 
   const getCircadianFolder = () => {
     const hour = new Date().getHours();
-    // Prioritize custom schedule from Firestore, then fallback to code default
-    const scheduleToUse = customSchedule && customSchedule.length > 0 ? customSchedule : CIRCADIAN_SCHEDULE;
-    const range = scheduleToUse.find(s => hour >= s.start && hour < s.end);
+    
+    // 1. Prioritize custom schedule if provided via Firestore
+    if (customSchedule && customSchedule.length > 0) {
+      const range = customSchedule.find((s: any) => hour >= s.start && hour < s.end);
+      return range ? range.folder : 'active';
+    }
+
+    // 2. Fallback to Profile-based schedule
+    const profileId = serviceConfig?.circadianProfileId || 'DEFAULT';
+    const scheduleToUse = CIRCADIAN_PROFILES[profileId] || CIRCADIAN_PROFILES['DEFAULT'];
+    
+    const range = scheduleToUse.find((s: any) => hour >= s.start && hour < s.end);
     return range ? range.folder : 'active';
   };
 
@@ -245,6 +269,8 @@ export default function AuraSoundscape() {
         const data = doc.data();
         setManualConfig(data.modo_manual);
         setCustomSchedule(data.circadian_schedule || null);
+        setServiceType(data.serviceType || 'CIRCADIAN');
+        setServiceConfig(data.serviceConfig || null);
       }
     });
 
@@ -306,6 +332,26 @@ export default function AuraSoundscape() {
     const interval = setInterval(sendHeartbeat, 60000);
     return () => clearInterval(interval);
   }, [clientId]);
+
+  // Engine Initialization
+  useEffect(() => {
+    if (!audioCtxRef.current) {
+        audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    
+    // Engine Factory
+    if (serviceType === 'CIRCADIAN') {
+        engineRef.current = new CircadianEngine(audioCtxRef.current, volume);
+    }
+    // Add future engines here, e.g.:
+    // else if (serviceType === 'RADIO') {
+    //     engineRef.current = new RadioEngine(audioCtxRef.current, volume);
+    // }
+    
+    if (engineRef.current) {
+        engineRef.current.setVolume(volume);
+    }
+  }, [serviceType, volume]);
 
   // Unified Audio Orchestrator
   useEffect(() => {
@@ -532,9 +578,15 @@ export default function AuraSoundscape() {
 
   useEffect(() => {
     if (isPlaying && activeFolder) {
-      audioPlayerRef.current.isAborted = false;
-      playNextTrack();
+      if (activeFolder === 'live') {
+        // Keep existing Live logic here until we create a LiveEngine
+        playNextTrack();
+      } else {
+        engineRef.current?.play(activeFolder);
+      }
     } else if (!isPlaying) {
+      engineRef.current?.stop();
+      // Keep existing Live stop logic
       if (audioPlayerRef.current) {
         audioPlayerRef.current.isAborted = true;
         if (audioPlayerRef.current.currentSource) {
@@ -545,6 +597,7 @@ export default function AuraSoundscape() {
     }
     
     return () => {
+      engineRef.current?.stop();
       if (audioPlayerRef.current) audioPlayerRef.current.isAborted = true;
     };
   }, [isPlaying, activeFolder, lastImpulseId]);

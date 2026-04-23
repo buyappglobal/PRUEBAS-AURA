@@ -5,10 +5,11 @@ import { auth, db, storage, handleFirestoreError, OperationType } from '../fireb
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot, setDoc, updateDoc, arrayUnion, arrayRemove, getDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { LogOut, Upload, Trash2, ExternalLink, Image as ImageIcon, Loader2, Copy, Check, ShieldCheck, Clock, X, Calendar, Plus, Edit2, FileText, Download, ArrowLeft, History, Tv, Camera, Scan, Activity, AlertTriangle, AlertCircle, CheckCircle2, Share2 } from 'lucide-react';
+import { LogOut, Upload, Trash2, ExternalLink, Image as ImageIcon, Loader2, Copy, Check, ShieldCheck, Clock, X, Calendar, Plus, Edit2, FileText, Download, ArrowLeft, History, Tv, Camera, Scan, Activity, AlertTriangle, AlertCircle, CheckCircle2, Share2, Settings } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { jsPDF } from 'jspdf';
 import AuraAgent from './AuraAgent';
+import ServiceConfigPanel from './ServiceConfigPanel';
 import { QRCodeCanvas } from 'qrcode.react';
 
 interface Schedule {
@@ -73,6 +74,7 @@ export default function AdminDashboard() {
   const [isPairing, setIsPairing] = useState(false);
   const [showManualPairing, setShowManualPairing] = useState(false);
   const [showImpulses, setShowImpulses] = useState(false);
+  const [showServiceConfig, setShowServiceConfig] = useState(false);
   const [showCircadianModal, setShowCircadianModal] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [isScanning, setIsScanning] = useState(false);
@@ -1629,7 +1631,20 @@ export default function AdminDashboard() {
                     <span className="hidden sm:inline">Impulsos Aura</span>
                   </button>
                 )}
+                <button 
+                  onClick={() => setShowServiceConfig(true)}
+                  className="flex items-center gap-2 rounded-xl bg-white/5 px-4 py-3 text-sm font-bold text-white/60 border border-white/10 transition-all hover:bg-white/10 hover:text-white"
+                >
+                  <Settings size={18} />
+                  <span className="hidden sm:inline">Motor de Audio</span>
+                </button>
               </div>
+              {showServiceConfig && targetUid && (
+                <div className="mt-6 w-full">
+                  <ServiceConfigPanel clientId={targetUid} />
+                  <button onClick={() => setShowServiceConfig(false)} className="mt-2 text-xs text-white/50">Cerrar</button>
+                </div>
+              )}
               <input 
                 type="file" 
                 ref={fileInputRef} 
